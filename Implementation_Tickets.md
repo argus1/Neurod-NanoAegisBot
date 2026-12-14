@@ -265,8 +265,72 @@ Source: `Dev_Plan.md` milestones, scheduled per `Dev_Sched.md` hardware constrai
 - **Depends on:** AGS-023, AGS-026
 - **Description:** Verify reproducibility and create release snapshot tag.
 
+### AGS-028 — Rust Jetson Service Skeleton (Telemetry + Watchdog)
+- **Status:** TODO
+- **Priority:** P1
+- **Depends on:** AGS-010
+- **Description:** Create a single Rust service on Jetson responsible for telemetry ingest, heartbeat/watchdog, and structured event output.
+- **Acceptance Criteria:**
+  - [ ] Rust crate scaffolding exists under `jetson/` with build/run instructions
+  - [ ] Service accepts mocked input events and emits structured JSON lines
+  - [ ] Heartbeat timeout path produces a deterministic fault event
+
+### AGS-029 — Rust Service Adapter Interface to Existing Control Stack
+- **Status:** TODO
+- **Priority:** P1
+- **Depends on:** AGS-028, AGS-015
+- **Description:** Define and implement adapter boundary between Rust service and current control path (serial/socket/process bridge) without replacing vendor low-level code.
+- **Acceptance Criteria:**
+  - [ ] Interface contract documented (message schema + retries + timeouts)
+  - [ ] Round-trip command/ack path verified with mocked and real endpoints
+  - [ ] No regression in existing line-follow + grasp orchestration flow
+
+### AGS-030 — Rust Reliability Test Pack on Jetson
+- **Status:** TODO
+- **Priority:** P1
+- **Depends on:** AGS-029
+- **Description:** Add fault-injection and soak tests for the Rust service (dropouts, malformed messages, delayed acks).
+- **Acceptance Criteria:**
+  - [ ] Test scenarios scripted and reproducible on Jetson
+  - [ ] Fault events logged with reason codes and timestamps
+  - [ ] 30-minute soak run completes with no crash or deadlock
+
+### AGS-031 — Cortex-M Phase-3 Stub: Hardware Target Decision Record
+- **Status:** TODO
+- **Priority:** P2
+- **Depends on:** AGS-030
+- **Description:** Create Phase-3 decision stub comparing candidate Cortex-M boards for embedded Rust migration (timers, PWM, ADC, memory, ecosystem support).
+- **Acceptance Criteria:**
+  - [ ] Candidate list includes at least 3 Cortex-M boards
+  - [ ] Selection matrix covers required peripherals and toolchain maturity
+  - [ ] Draft recommendation recorded with open risks
+
+### AGS-032 — Cortex-M Phase-3 Stub: HAL + RTIC/Embassy Spike Plan
+- **Status:** TODO
+- **Priority:** P2
+- **Depends on:** AGS-031
+- **Description:** Prepare a spike plan for an embedded Rust runtime using HAL + executor framework (RTIC or Embassy) with mapping from current `.ino` control loop tasks.
+- **Acceptance Criteria:**
+  - [ ] Task mapping exists for sensor read, control update, comms, watchdog
+  - [ ] Timer/interrupt model and scheduling assumptions documented
+  - [ ] Unknowns and validation checkpoints listed for first spike
+
+### AGS-033 — Cortex-M Phase-3 Stub: Firmware Contract + HIL Bench Outline
+- **Status:** TODO
+- **Priority:** P2
+- **Depends on:** AGS-032
+- **Description:** Define firmware interface contract and hardware-in-the-loop bench stub for eventual MCU migration.
+- **Acceptance Criteria:**
+  - [ ] Message contract draft includes commands, telemetry, and fault codes
+  - [ ] HIL bench outline includes required instruments and pass/fail checks
+  - [ ] Rollback strategy to current Arduino path documented
+
 ---
 
 ## Suggested Execution Order (Critical Path)
 
 `AGS-001 -> AGS-002 -> AGS-003 -> AGS-004 -> AGS-007 -> AGS-008 -> AGS-010 -> AGS-013 -> AGS-014 -> AGS-015 -> AGS-016 -> AGS-017 -> AGS-018 -> AGS-019 -> AGS-021 -> AGS-022`
+
+## Suggested Execution Order (Rust Adoption Add-on)
+
+`AGS-028 -> AGS-029 -> AGS-030 -> AGS-031 -> AGS-032 -> AGS-033`

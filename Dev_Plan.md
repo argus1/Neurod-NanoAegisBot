@@ -22,46 +22,65 @@ This document converts prior strategy notes into a single execution sequence wit
 
 ### Hardware/Software Platform Choice
 
-- [x] Fix baseline platform: **Jetson Nano + Hiwonder MasterPi** as the primary mobile-manipulator stack.
-- [x] Add hardware reference in docs: `https://www.hiwonder.com/products/masterpi`.
-- [x] Select integration mode on Jetson Nano:
+- [x] Fix baseline platform: **Jetson Orin Nano 8 GB + Hiwonder MasterPi** as the primary mobile-manipulator stack.
+- [x] Keep the Jetson Nano as a documented compatibility/reference baseline only; do not block Orin Nano integration on legacy Jetson Nano support.
+- [x] Add hardware references:
+  - [x] NVIDIA Jetson Orin: `https://nvidia.com/jetson-orin`
+  - [x] Hiwonder MasterPi: `https://www.hiwonder.com/products/masterpi`
+- [ ] Select integration mode on Jetson Orin Nano:
   - [ ] **Mode A**: Use vendor-provided software stack directly for arm/base control.
-  - [x] **Mode B**: Wrap vendor control APIs in your own ROS node interfaces for a cleaner project architecture.
+  - [ ] **Mode B**: Wrap vendor control APIs in your own ROS 2 node interfaces for a cleaner project architecture.
   - [ ] **Mode C**: Hybrid approach (vendor low-level control + custom high-level task/state orchestration).
-- [x] Record final integration rationale and tradeoffs in `README.md`.
+- [ ] Record final integration rationale and tradeoffs in `README.md`, including JetPack/ROS 2 versions and the exact carrier board/module configuration.
 
-### Constraints Validation
+### Jetson Orin Nano Hardware Integration
 
-- [ ] Confirm power budget for base + arm (arm supply, drivetrain supply, grounding strategy).
-- [ ] Confirm mechanical mounting feasibility (rigid adapter, center-of-gravity shift tolerance).
-- [ ] Confirm camera/sensor pipeline for grasp trigger (AprilTag, color cue, or equivalent).
+- [ ] Record board identity and configuration: module SKU, 8 GB memory, carrier board, JetPack/L4T version, Ubuntu architecture, NVMe/microSD boot media, and firmware revision.
+- [ ] Flash and boot a known JetPack release; verify CUDA, TensorRT, V4L2, CSI camera, USB, GPIO/I2C/SPI/UART, Ethernet/Wi-Fi, and storage health.
+- [ ] Configure CPU/GPU power modes and pin/control mappings using the actual project carrier board; preserve the original settings as a baseline.
+- [ ] Validate the carrier board interface against MasterPi: USB serial/telemetry, GPIO/relay/E-stop, camera interface, and network fallback where applicable.
+- [ ] Measure board mounting clearance, connector strain, heat dissipation, fan behavior, center of gravity, and vibration at the final chassis location.
+- [ ] Install the Jetson under thermal-safe mounting with a fan/heat-spreader or heatsink matched to the selected power mode and enclosure.
+- [ ] Implement independent low-voltage and loss-of-estop behavior so compute-board or MasterPi faults cannot cause uncontrolled motion.
+- [ ] Confirm Orin Nano supply voltage/current, connector polarity, cable gauge, fuse rating, bulk capacitance, grounding, and brownout margin under combined arm, drivetrain, camera, and compute loads.
+- [ ] Benchmark USB, CSI, and network camera candidates at the target resolution and frame rate before freezing the perception pipeline.
+- [ ] Verify Jetson startup, shutdown, I/O initialization, and MasterPi reconnect behavior after reboot and USB/network dropout.
 
-Validation notes (sources: Hiwonder MasterPi Getting Ready, NVIDIA Jetson Nano Developer Kit User Guide DA_09402_004):
+### Jetson Orin Nano Benchmarking
 
-- Platform profile clarification:
-  - Jetson Nano memory/storage profile for this project is confirmed from invoice data as 2048 MB RAM and 4 GB storage.
-  - Storage is treated as expandable via microSD card for OS/images/logging growth.
+- [ ] Add a repeatable benchmark harness in `jetson/benchmarks/` covering system, control, perception, and compound-task workloads.
+- [ ] Capture fixed telemetry per run: timestamp, JetPack/L4T, kernel, power mode, clock settings, temperature, CPU/GPU usage, memory/VRAM state, disk, and battery state.
+- [ ] Use `tegrastats` or an equivalent supported sampler to record power, CPU/GPU clocks, memory, temperatures, fan state, and throttling events.
+- [ ] Measure steady-state idle, 7 W, 15 W, and the carrier-board-supported maximum/default power modes only after thermals and power delivery are validated.
+- [ ] Benchmark OpenCV and VisionWorks-independent processing: camera capture to frame, detection, state decision, motor command, and measured end-to-end loop latency.
+- [ ] Benchmark AprilTag, color segmentation, and a TensorRT-backed object detector using identical resolution, frame rate, confidence threshold, and scene inputs.
+- [ ] Report perception metrics as FPS, p50/p95/p99 latency, miss rate, false-positive rate, CPU/GPU load, memory use, temperature, and board power.
+- [ ] Benchmark the real-time control loop while camera/perception and telemetry loads are active; detect missed deadlines and timing jitter.
+- [ ] Benchmark boot time, model load time, CSI/USB camera startup, ROS 2 node startup, and recovery time after comms loss.
+- [ ] Run at least three repeated trials in the final mounting, lighting, and power configuration, with raw logs retained and results summarized by medians plus p95/p99 values.
+- [ ] Archive benchmark data as machine-readable JSON/CSV and publish charts/tables by power mode and workload.
+
+**Validation notes (sources: Hiwonder MasterPi Getting Ready, NVIDIA Jetson Orin product and Jetson module specifications):**
+
+- Platform profile:
+  - The Jetson Orin Nano 8 GB module is the primary compute target and must be treated as a different platform from the Jetson Nano 2 GB/legacy baseline.
+  - The NVIDIA Jetson Orin page lists the Jetson Orin Nano series at up to 40 TOPS and 7–15 W configurable power, with 8 GB and 4 GB module variants; verify the exact SKU and developer-kit/production-module configuration before publishing hardware claims.
+  - JetPack, CUDA, TensorRT, CSI, GPIO, and carrier-board interfaces must be validated against the installed board and JetPack/L4T release rather than inferred from the older Jetson Nano guide.
 
 - Power budget status:
-  - MasterPi guidance confirms battery workflow and operating low-voltage indicator behavior (battery warning below 7V in app; charger input guidance includes 5V 3A adapter for charging).
-  - Jetson Nano Developer Kit guide for part number 945-13450-0000-100 confirms baseline power path at 5V/2A (Micro-USB), with higher-load options up to 5V/4A (barrel jack with J48) or 5V/5A via J41 header (2.5A per pin), plus 5W/10W module power modes.
-  - Project power plan update: Belkin BPB012 power bank connects to Jetson Nano by USB cable and is physically attached to the platform.
-  - User-provided load assumptions: drivetrain = 4.8 W per motor (4 motors -> 19.2 W), manipulator links = 145 W total, Jetson Nano = 10 W module-only and 15-20 W with carrier board.
-  - Estimated total peak system demand from provided values is approximately 179.2-184.2 W before conversion losses.
-  - Belkin BPB012 product page indicates 15 W total shared output across ports, which is far below the provided peak demand estimate; current single-supply plan is not power-feasible as stated.
-  - Grounding strategy update: operation is planned on butcher-paper-covered tabletop, with manipulator chassis connected to a dragging static discharger for ESD reduction.
-  - Missing to close this item: revised power architecture that can meet the estimated peak demand (or revised measured demand), including per-rail allocation and protection/fusing.
+  - The Orin Nano must be powered from its supported carrier-board supply; do not assume that a port or carrier-board USB connection is sufficient for peak arm, camera, and compute load.
+  - MasterPi guidance confirms battery charging and low-voltage behavior, but the revised project power architecture must separately allocate fused power for locomotion, manipulator, carrier board/module, camera, and sensing.
+  - Missing to close this item: measured peak and transient current, a revised per-rail allocation, brownout margin, cable/connector derating, fuse protection, common-ground strategy, and an emergency-stop/open-circuit plan.
 
 - Mechanical mounting status:
-  - MasterPi assembly documentation confirms integrated chassis + 5-DOF arm assembly and includes a tail extension bracket plus servo deviation calibration workflow.
-  - Missing to close this item: Jetson-on-MasterPi adapter design (mounting hole pattern, fastener stack-up), center-of-gravity shift measurement, and no-tip validation during full arm extension/turning.
+  - MasterPi documentation confirms an integrated chassis and 5-DOF arm assembly.
+  - Missing to close this item: Orin carrier-board adapter and fastener stack-up, vibration isolation, heatsink/fan clearance, center-of-gravity shift measurement, cable strain relief, and no-tip validation during full arm extension and turning.
 
 - Camera/sensor pipeline status:
-  - MasterPi documentation confirms camera connection workflow and startup checks.
-  - Jetson Nano guide confirms CSI camera support on J13/J49 and compatibility examples (IMX219-class modules).
-  - Missing to close this item: final camera interface choice (USB bridge vs CSI), AprilTag/color-cue selection, and verified end-to-end detection latency/FPS under target motion speed.
+  - The camera choice must be benchmarked on the actual Orin Nano/JetPack configuration.
+  - Missing to close this item: CSI or USB selection, IMX-class/partner camera compatibility, AprilTag or color-cue selection, exposure/white-balance behavior, and verified end-to-end detection latency/FPS under target motion speed.
 
-**Exit criteria:** Jetson Nano + MasterPi baseline is confirmed, with one integration mode selected and constraints accepted.
+**Exit criteria:** The Jetson Orin Nano 8 GB + MasterPi baseline is reproducibly booted and measured, one integration mode is selected, hardware interfaces and power are validated, and benchmark thresholds are accepted.
 
 ---
 
@@ -179,7 +198,40 @@ Validation notes (sources: Hiwonder MasterPi Getting Ready, NVIDIA Jetson Nano D
 
 ---
 
-## 7) Experimental Protocol and Analysis
+## 7) Jetson Orin Nano Benchmark Workstream
+
+### Benchmark Baseline
+
+- [ ] Freeze one reproducible JetPack/L4T image and document its versions, packages, power policy, clocks, fan policy, and camera pipeline.
+- [ ] Create a hardware identification file containing board SKU, carrier board, storage, camera, power supply, and MasterPi firmware revision.
+- [ ] Define workload cases: idle, line-follow camera loop, AprilTag/color detection, TensorRT detector, grasp-state decision, telemetry, and full compound run.
+- [ ] Run paired comparisons across equivalent Jetson Nano and Orin Nano configurations only where the test workload and sensor setup are valid.
+- [ ] Define acceptance thresholds before optimization rather than after observing results.
+
+### Required Benchmark Outputs
+
+- [ ] Control-loop jitter and missed-deadline count under loaded perception/telemetry.
+- [ ] Per-frame camera capture, preprocessing, inference, state decision, and actuator-command latency.
+- [ ] FPS and p50/p95/p99 latency for each perception backend.
+- [ ] CPU, GPU, memory, swap, disk I/O, temperature, fan, and power traces.
+- [ ] Thermal throttling, frequency scaling, and brownout events.
+- [ ] Boot, startup, model-load, and fault-recovery time.
+- [ ] Accuracy and robustness for detection, grasp trigger, and line-follow behavior.
+- [ ] Time-to-completion, tracking error, grasp success, and grip/hold stability for full compound trials.
+
+### Optimization and Go/No-Go Gates
+
+- [ ] Select the lowest-power mode that meets the required control and perception latency.
+- [ ] Validate sustained performance for at least the longest planned trial, not only short benchmark bursts.
+- [ ] Preserve a fallback CPU/OpenCV or low-resolution perception path if GPU inference is unavailable or thermal throttling occurs.
+- [ ] Confirm benchmark thresholds before enabling autonomous hardware motion.
+- [ ] Version and archive benchmark scripts, raw logs, plots, and configuration files with the demo release.
+
+**Exit criteria:** The selected Orin Nano power mode and perception stack pass latency, thermal, power, and recovery thresholds while the same benchmark harness yields repeatable hardware evidence.
+
+---
+
+## 8) Experimental Protocol and Analysis
 
 ### Protocol Definition
 
@@ -200,7 +252,7 @@ Validation notes (sources: Hiwonder MasterPi Getting Ready, NVIDIA Jetson Nano D
 
 ---
 
-## 8) Documentation and Demo Readiness
+## 9) Documentation and Demo Readiness
 
 ### Documentation
 
@@ -218,7 +270,7 @@ Validation notes (sources: Hiwonder MasterPi Getting Ready, NVIDIA Jetson Nano D
 
 ---
 
-## 9) Final Release Checklist
+## 10) Final Release Checklist
 
 - [ ] All major milestones above marked complete.
 - [ ] No blocking known issues for core demo path.
@@ -229,7 +281,10 @@ Validation notes (sources: Hiwonder MasterPi Getting Ready, NVIDIA Jetson Nano D
 
 ## Immediate Next Actions (This Week)
 
-- [ ] Finalize MasterPi integration mode (A, B, or C) on Jetson Nano.
+- [ ] Finalize MasterPi integration mode (A, B, or C) on Jetson Orin Nano 8 GB.
+- [ ] Provision and document the exact JetPack/L4T, carrier board, camera, and storage configuration.
+- [ ] Validate power, thermals, GPIO/I/O, CSI/USB camera, and emergency-stop behavior before motor motion.
+- [ ] Run the first benchmark pass and archive idle/control/perception telemetry for the selected power mode.
 - [ ] Consolidate legacy `.ino` files into one canonical control codebase.
 - [ ] Add sensor read timeout and failsafe handling.
 - [ ] Implement initial compound state machine skeleton.
